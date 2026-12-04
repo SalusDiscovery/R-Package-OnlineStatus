@@ -61,6 +61,17 @@
 	if (!nzchar(val)) "unknown-instrument" else val
 }
 
+.sanitize_path <- function(x) {
+	parts <- unlist(strsplit(as.character(x %||% ""), "/", fixed = TRUE))
+	parts <- vapply(parts, function(p) {
+		v <- tolower(trimws(p))
+		v <- gsub("[^a-z0-9_-]+", "-", v)
+		gsub("^-+|-+$", "", v)
+	}, character(1L))
+	parts <- parts[nzchar(parts)]
+	if (length(parts) == 0L) "default_app" else paste(parts, collapse = "/")
+}
+
 .normalize_details <- function(details) {
 	if (is.null(details) || length(details) == 0L) {
 		return(structure(list(), names = character(0)))
@@ -146,14 +157,16 @@
 	if (grepl("\\.json($|\\?)", base, ignore.case = TRUE)) {
 		url <- base
 	} else if (grepl("firebaseio\\.com|firebasedatabase\\.app", base, ignore.case = TRUE)) {
+		encoded_app <- paste(vapply(strsplit(app_name, "/", fixed = TRUE)[[1L]], utils::URLencode, character(1L), reserved = TRUE), collapse = "/")
 		url <- sprintf("%s/%s/%s.json",
 					   base,
-					   utils::URLencode(app_name, reserved = TRUE),
+					   encoded_app,
 					   utils::URLencode(entity_id, reserved = TRUE))
 	} else {
+		encoded_app <- paste(vapply(strsplit(app_name, "/", fixed = TRUE)[[1L]], utils::URLencode, character(1L), reserved = TRUE), collapse = "/")
 		url <- sprintf("%s/%s/%s",
 					   base,
-					   utils::URLencode(app_name, reserved = TRUE),
+					   encoded_app,
 					   utils::URLencode(entity_id, reserved = TRUE))
 	}
 
@@ -268,7 +281,7 @@ configure_online_status <- function(endpoint_url = NULL,
 		.online_status_env$service_account_path <- trimws(as.character(service_account_path))
 		.online_status_env$oauth_cache <- list(token = NULL, expires_at = 0)
 	}
-	if (!is.null(app_name)) .online_status_env$app_name <- .sanitize_id(app_name)
+	if (!is.null(app_name)) .online_status_env$app_name <- .sanitize_path(app_name)
 	if (!is.null(instrument_id)) .online_status_env$instrument$id <- .sanitize_id(instrument_id)
 	if (!is.null(display_name)) .online_status_env$instrument$display_name <- as.character(display_name)
 	if (!is.null(color)) .online_status_env$instrument$color <- as.character(color)
